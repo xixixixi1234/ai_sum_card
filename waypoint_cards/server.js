@@ -203,13 +203,6 @@ app.post("/api/cards/choice", async (req, res) => {
   } catch (e) { console.error(e); res.status(500).json({ error: "failed" }); }
 });
 
-/* one-time device snapshot (first device only) */
-app.post("/api/device", async (req, res) => {
-  try { const { pid, ua, screen, viewport, dpr, tz } = req.body || {}; if (!pid) return res.status(400).json({ error: "pid required" });
-    await db.setDevice(String(pid).slice(0, 64), { ua, screen, viewport, dpr, tz }); res.json({ ok: true }); }
-  catch (e) { console.error(e); res.status(500).json({ error: "failed" }); }
-});
-
 /* exit-review modal opened (first time only) */
 app.post("/api/exit-start", async (req, res) => {
   try { const { pid } = req.body || {}; if (!pid) return res.status(400).json({ error: "pid required" });
@@ -597,13 +590,12 @@ app.get("/api/admin/export/cards_participants.csv", requireAdmin, async (req, re
         o.first && o.last ? Math.round((new Date(o.last) - new Date(o.first)) / 1000) : "",
         o.first || "", o.last || "",
         p.aiSearch == null ? "" : (p.aiSearch ? "on" : "off"),
-        p.tutorialDoneAt || "", p.exitedAt || "",
-        p.deviceScreen || "", p.deviceViewport || ""];
+        p.tutorialDoneAt || "", p.exitedAt || ""];
     });
     await sendCsv(res, "cards_participants.csv", toCsv(
       ["participant_id", "cards_completed", "n_save", "n_not_sure", "n_dislike", "share_save", "share_dislike",
        "mean_dwell_seconds", "median_dwell_seconds", "task_duration_seconds", "first_card_at", "last_card_at",
-       "ai_summary_shown", "tutorial_completed_at", "finished_at", "screen_resolution", "window_size"], rows));
+       "ai_summary_shown", "tutorial_completed_at", "finished_at"], rows));
   } catch (e) { console.error(e); res.status(500).send("export failed"); }
 });
 
@@ -677,13 +669,12 @@ app.get("/api/admin/export/participants.csv", requireAdmin, async (req, res) => 
       p.tutorialDoneAt || "",
       p.firstSeen || "",
       p.lastSeen || "",
-      p.deviceUa || "", p.deviceScreen || "", p.deviceViewport || "", p.deviceDpr || "", p.deviceTz || "",
     ]);
     const csv = toCsv(
       ["participant_id", "hotels_liked", "hotels_disliked", "likes_on_search_page", "likes_on_product_page", "dislikes_on_search_page", "dislikes_on_product_page", "hotels_saved",
        "saves_before_product_page", "likes_before_product_page", "dislikes_before_product_page",
        "hotels_viewed", "hotels_clicked", "avg_seconds_per_hotel", "total_seconds_on_site", "total_ms_on_site",
-       "seconds_on_search_page", "seconds_on_product_pages", "search_page_entries", "product_page_opens_total", "pager_clicks", "saves_drawer_opens", "gallery_photo_clicks", "mouse_travel_px", "card_hover_switches", "finished_at", "seconds_consent_to_finish", "exit_flow_started_at", "seconds_in_exit_flow", "booked_hotel_id", "booked_hotel_name", "bookmarked_site", "consented", "ai_summary_in_search_page", "ai_summary_in_product_page", "consent_time", "tutorial_completed_at", "first_seen", "last_seen", "browser_user_agent", "screen_resolution", "window_size", "device_pixel_ratio", "timezone"],
+       "seconds_on_search_page", "seconds_on_product_pages", "search_page_entries", "product_page_opens_total", "pager_clicks", "saves_drawer_opens", "gallery_photo_clicks", "mouse_travel_px", "card_hover_switches", "finished_at", "seconds_consent_to_finish", "exit_flow_started_at", "seconds_in_exit_flow", "booked_hotel_id", "booked_hotel_name", "bookmarked_site", "consented", "ai_summary_in_search_page", "ai_summary_in_product_page", "consent_time", "tutorial_completed_at", "first_seen", "last_seen"],
       rows
     );
     sendCsv(res, "participants.csv", csv);

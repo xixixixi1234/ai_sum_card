@@ -32,11 +32,7 @@ const Track = {
   buffer: {},            // hotelId -> { list_ms, detail_ms } not yet sent
   start(pid) {
     this.pid = pid;
-    try {   // one-time device snapshot (server keeps the FIRST device per participant)
-      postJson("/api/device", { pid, ua: navigator.userAgent, screen: `${window.screen.width}x${window.screen.height}`,
-        viewport: `${window.innerWidth}x${window.innerHeight}`, dpr: window.devicePixelRatio || 1,
-        tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || "") });
-    } catch {}
+    /* no browser/device information is collected */
     if (!this._mm) {   // mouse travel on the search page (px; steps >400px = re-entry jumps, ignored)
       this._mm = true;
       let lx = null, ly = null;

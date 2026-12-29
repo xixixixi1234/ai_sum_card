@@ -232,7 +232,6 @@ export async function init() {
   for (const c of ["search_ms", "product_ms", "mouse_travel_px"]) await pool.query(`ALTER TABLE participants ADD COLUMN IF NOT EXISTS ${c} BIGINT DEFAULT 0`);
   for (const c of ["pager_clicks", "saves_opens", "gallery_clicks", "card_hover_switches"]) await pool.query(`ALTER TABLE participants ADD COLUMN IF NOT EXISTS ${c} INTEGER DEFAULT 0`);
   await pool.query("ALTER TABLE participants ADD COLUMN IF NOT EXISTS exit_started_at TIMESTAMPTZ");
-  for (const c of ["device_ua", "device_screen", "device_viewport", "device_dpr", "device_tz"]) await pool.query(`ALTER TABLE participants ADD COLUMN IF NOT EXISTS ${c} TEXT`);
   await pool.query("ALTER TABLE hotels ADD COLUMN IF NOT EXISTS source_id TEXT");
   await pool.query("ALTER TABLE hotels ADD COLUMN IF NOT EXISTS details JSONB");
   for (const c of ["location TEXT", "date_visited TEXT", "photos JSONB", "language TEXT", "contributions INTEGER", "avatar TEXT"]) await pool.query(`ALTER TABLE reviews ADD COLUMN IF NOT EXISTS ${c}`);
@@ -1218,22 +1217,7 @@ export async function addPageStats(pid, { searchMs = 0, productMs = 0, pager = 0
   );
 }
 
-/* one-time device snapshot: keeps the FIRST device this participant registered from */
-export async function setDevice(pid, { ua, screen, viewport, dpr, tz } = {}) {
-  if (!pid) return;
-  const s = (v, n = 300) => String(v == null ? "" : v).slice(0, n);
-  if (!HAS_DB) {
-    const p = mem.participants[pid] || (mem.participants[pid] = { firstSeen: Date.now(), lastSeen: Date.now(), totalMs: 0, siteFav: false });
-    if (!p.deviceUa) { p.deviceUa = s(ua); p.deviceScreen = s(screen, 20); p.deviceViewport = s(viewport, 20); p.deviceDpr = s(dpr, 10); p.deviceTz = s(tz, 60); }
-    return;
-  }
-  await pool.query(
-    `INSERT INTO participants(pid,device_ua,device_screen,device_viewport,device_dpr,device_tz,last_seen) VALUES($1,$2,$3,$4,$5,$6,now())
-     ON CONFLICT (pid) DO UPDATE SET device_ua=COALESCE(participants.device_ua,$2), device_screen=COALESCE(participants.device_screen,$3),
-       device_viewport=COALESCE(participants.device_viewport,$4), device_dpr=COALESCE(participants.device_dpr,$5), device_tz=COALESCE(participants.device_tz,$6)`,
-    [pid, s(ua), s(screen, 20), s(viewport, 20), s(dpr, 10), s(tz, 60)]
-  );
-}
+/* browser/device information is intentionally NOT collected */
 
 /* first time the exit-review modal opened (seconds_in_exit_flow = finished_at − this) */
 export async function setExitStarted(pid) {
@@ -1454,7 +1438,6 @@ export async function participantSummaries() {
         pagerClicks: p.pagerClicks || 0, savesOpens: p.savesOpens || 0, galleryClicks: p.galleryClicks || 0,
         mouseTravelPx: p.mouseTravelPx || 0, cardSwitches: p.cardSwitches || 0,
         exitStartedAt: p.exitStartedAt || null,
-        deviceUa: p.deviceUa || "", deviceScreen: p.deviceScreen || "", deviceViewport: p.deviceViewport || "", deviceDpr: p.deviceDpr || "", deviceTz: p.deviceTz || "",
         siteFav: Boolean(p.siteFav),
         consentedAt: p.consentedAt ? new Date(p.consentedAt).toISOString() : null,
         exitedAt: p.exitedAt ? new Date(p.exitedAt).toISOString() : null,
@@ -1478,7 +1461,7 @@ export async function participantSummaries() {
       };
     }).sort((a, b) => b.totalMs - a.totalMs);
   }
-  const parts = await pool.query("SELECT pid,total_ms,site_fav,first_seen,last_seen,consented_at,exited_at,booked_hotel,tutorial_done_at,condition,ai_search,ai_product,list_visits,search_ms,product_ms,pager_clicks,saves_opens,gallery_clicks,mouse_travel_px,card_hover_switches,exit_started_at,device_ua,device_screen,device_viewport,device_dpr,device_tz FROM participants");
+  const parts = await pool.query("SELECT pid,total_ms,site_fav,first_seen,last_seen,consented_at,exited_at,booked_hotel,tutorial_done_at,condition,ai_search,ai_product,list_visits,search_ms,product_ms,pager_clicks,saves_opens,gallery_clicks,mouse_travel_px,card_hover_switches,exit_started_at FROM participants");
   const favs = await pool.query(`SELECT f.pid, f.hotel_id, h.name FROM saves f LEFT JOIN hotels h ON h.id=f.hotel_id`);
   const events = await pool.query(`SELECT e.pid, e.hotel_id, h.name, h.rating, h.review_count, e.seen, e.clicks, e.list_ms, e.detail_ms, e.review_ms, e.review_seen, e.review_total, v.choice, v.source
                                      FROM hotel_events e LEFT JOIN hotels h ON h.id=e.hotel_id
@@ -1498,7 +1481,6 @@ export async function participantSummaries() {
     o.pagerClicks = Number(p.pager_clicks) || 0; o.savesOpens = Number(p.saves_opens) || 0; o.galleryClicks = Number(p.gallery_clicks) || 0;
     o.mouseTravelPx = Number(p.mouse_travel_px) || 0; o.cardSwitches = Number(p.card_hover_switches) || 0;
     o.exitStartedAt = p.exit_started_at || null;
-    o.deviceUa = p.device_ua || ""; o.deviceScreen = p.device_screen || ""; o.deviceViewport = p.device_viewport || ""; o.deviceDpr = p.device_dpr || ""; o.deviceTz = p.device_tz || "";
   }
   for (const f of favs.rows) ensure(f.pid).favHotels.push({ id: f.hotel_id, name: f.name || f.hotel_id });
   for (const e of events.rows) ensure(e.pid).hotels.push({ id: e.hotel_id, name: e.name || e.hotel_id, rating: e.rating ?? null, reviewCount: e.review_count ?? null, seen: e.seen || 0, clicks: e.clicks || 0, listMs: Number(e.list_ms) || 0, detailMs: Number(e.detail_ms) || 0, reviewMs: Number(e.review_ms) || 0, reviewSeen: e.review_seen || 0, reviewTotal: e.review_total || 0, vote: e.choice || "", voteSource: e.source || "" });
